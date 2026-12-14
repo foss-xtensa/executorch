@@ -878,7 +878,7 @@ void quantized_fully_connected_packed_out(
       const int32_t rows_per_call =
           static_cast<int32_t>(nnlib_rows_per_call(call_shift, rows));
       for (int32_t t = 0; t < rows; t += rows_per_call) {
-        const int32_t ret = xa_nn_matmul_per_chan_sym8sxasym8s_asym8s(
+        const int32_t ret = xa_nn_matmul_v2_per_chan_sym8sxasym8s_asym8s(
             out_data + i * out_dim + r0 + t,
             tile + t * in_dim, // p_mat1: [rows, in_dim] unpacked weights
             vec, // p_vec1
@@ -893,7 +893,10 @@ void quantized_fully_connected_packed_out(
             -in_zero_point, // nnlib takes the negated zero point
             call_mult + t,
             call_shift + t,
-            out_zero_point);
+            out_zero_point,
+            -128, // out_activation_min
+            127, // out_activation_max
+            NULL); // p_dma_cfg
         ET_DCHECK_MSG(ret == 0, "HiFi quantized_fully_connected_packed failed");
       }
     }

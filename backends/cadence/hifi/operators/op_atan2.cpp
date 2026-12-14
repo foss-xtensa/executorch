@@ -88,6 +88,10 @@ Tensor& atan2_out(
   if (max_dim > kNnlibMaxDim)
     optimized = false;
 
+#if CORE_HIFIIQ
+  optimized = false;
+#endif
+
   WORD32 num_elm = out.numel();
 
   if (optimized) {

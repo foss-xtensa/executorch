@@ -116,6 +116,11 @@ Tensor& clamp_Tensor_out(
   if ((broadcast == true) && (max_dim > kNnlibMaxDim))
     optimized = false;
 
+#if CORE_HIFIIQ
+  if (broadcast && has_min && has_max)
+    optimized = false;
+#endif
+
   if (optimized) {
     if (!has_min) {
       const float* const max_data = max.const_data_ptr<float>();
@@ -254,6 +259,7 @@ Tensor& clamp_Tensor_out(
             inp_shape[i] = out_shape[i];
           }
 
+#if !CORE_HIFIIQ
           WORD32 ret_val = xa_nn_elm_clamp_broadcast_4D_f32Xf32xf32_f32(
               out_data,
               out_shape,
@@ -265,8 +271,12 @@ Tensor& clamp_Tensor_out(
               max_shape);
 
           ET_KERNEL_CHECK(ctx, ret_val == 0, Internal, out);
+#else
+          (void)p_brd_cond;
+#endif
 
         } else {
+#if !CORE_HIFIIQ
           WORD32 ret_val = xa_nn_elm_clamp_broadcast_4D_f32Xf32xf32_f32(
               out_data,
               out_shape,
@@ -278,6 +288,7 @@ Tensor& clamp_Tensor_out(
               max_shape);
 
           ET_KERNEL_CHECK(ctx, ret_val == 0, Internal, out);
+#endif
         }
       } else {
         WORD32 ret_val = xa_nn_elm_clamp_f32xf32xf32_f32(

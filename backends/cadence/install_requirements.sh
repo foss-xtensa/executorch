@@ -18,7 +18,7 @@ cd "$EXECUTORCH_ROOT_PATH"
 
 ## HiFi
 
-targets=(hifi4 hifi5)
+targets=(hifi4 hifi5 hifi_iq)
 
 for target in ${targets[@]};
 do

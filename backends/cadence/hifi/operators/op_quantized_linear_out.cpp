@@ -92,25 +92,54 @@ void inline _quantized_linear_asym8s(
   int8_t* __restrict__ out_data = out.mutable_data_ptr<int8_t>();
 
   // The nnlib kernel to compute quantized linear via matmul.
-  int32_t ret = xa_nn_matmul_asym8sxasym8s_asym8s(
-      out_data, // p_out
-      weight_data, // p_mat1,
-      in_data, // p_mat2,
-      bias_data, // p_bias
-      out_dim, // rows of p_mat1
-      in_dim, // cols of p_mat1
-      in_dim, // row_stride of p_mat1
-      leading_dims, // vec_count, i.e., rows of p_mat2
-      in_dim, // vec_offset of p_mat2.
-      out_dim, // out_offset, i.e., offset of next output element written
-      1, // out_stride, i.e., stride to go to next output row
-      weight_zero_point.has_value()
-          ? -weight_zero_point->const_data_ptr<int32_t>()[0]
-          : 0, // mat1_zero_bias
-      -in_zero_point, // mat2_zero_bias
-      out_multiplier.const_data_ptr<int32_t>()[0], // out_multiplier
-      out_shift.const_data_ptr<int32_t>()[0], // out_shift
-      out_zero_point); // out_zero_bias
+  int32_t ret;
+  if ((reinterpret_cast<uintptr_t>(weight_data) & 0xF) == 0 &&
+      (reinterpret_cast<uintptr_t>(in_data) & 0xF) == 0) {
+    ret = xa_nn_matmul_v2_asym8sxasym8s_asym8s(
+        out_data, // p_out
+        weight_data, // p_mat1,
+        in_data, // p_mat2,
+        bias_data, // p_bias
+        out_dim, // rows of p_mat1
+        in_dim, // cols of p_mat1
+        in_dim, // row_stride of p_mat1
+        leading_dims, // vec_count, i.e., rows of p_mat2
+        in_dim, // vec_offset of p_mat2.
+        out_dim, // out_offset, i.e., offset of next output element written
+        1, // out_stride, i.e., stride to go to next output row
+        weight_zero_point.has_value()
+            ? -weight_zero_point->const_data_ptr<int32_t>()[0]
+            : 0, // mat1_zero_bias
+        -in_zero_point, // mat2_zero_bias
+        out_multiplier.const_data_ptr<int32_t>()[0], // out_multiplier
+        out_shift.const_data_ptr<int32_t>()[0], // out_shift
+        out_zero_point, // out_zero_bias
+        -128, // out_activation_min
+        127, // out_activation_max
+        NULL); // p_dma_cfg
+  } else {
+    // v2 requires 16B-aligned inputs; the v1 kernel handles unaligned
+    // pointers via its unaligned paths (and clamps at -128/127 like v2).
+    ret = xa_nn_matmul_asym8sxasym8s_asym8s(
+        out_data, // p_out
+        weight_data, // p_mat1,
+        in_data, // p_mat2,
+        bias_data, // p_bias
+        out_dim, // rows of p_mat1
+        in_dim, // cols of p_mat1
+        in_dim, // row_stride of p_mat1
+        leading_dims, // vec_count, i.e., rows of p_mat2
+        in_dim, // vec_offset of p_mat2.
+        out_dim, // out_offset, i.e., offset of next output element written
+        1, // out_stride, i.e., stride to go to next output row
+        weight_zero_point.has_value()
+            ? -weight_zero_point->const_data_ptr<int32_t>()[0]
+            : 0, // mat1_zero_bias
+        -in_zero_point, // mat2_zero_bias
+        out_multiplier.const_data_ptr<int32_t>()[0], // out_multiplier
+        out_shift.const_data_ptr<int32_t>()[0], // out_shift
+        out_zero_point); // out_zero_bias
+  }
   ET_DCHECK_MSG(ret == 0, "HiFi quantized::linear failed");
 }
 
@@ -190,23 +219,50 @@ void inline _quantized_linear_per_tensor_asym8s(
   const int32_t out_shift_int32 = static_cast<int32_t>(out_shift);
 
   // The nnlib kernel to compute quantized linear via matmul.
-  const int32_t ret = xa_nn_matmul_asym8sxasym8s_asym8s(
-      out_data, // p_out
-      weight_data, // p_mat1,
-      in_data, // p_mat2,
-      bias_data, // p_bias
-      out_dim, // rows of p_mat1
-      in_dim, // cols of p_mat1
-      in_dim, // row_stride of p_mat1
-      leading_dims, // vec_count, i.e., rows of p_mat2
-      in_dim, // vec_offset of p_mat2.
-      out_dim, // out_offset, i.e., offset of next output element written
-      1, // out_stride, i.e., stride to go to next output row
-      -weight_zero_point, // mat1_zero_bias
-      -in_zero_point, // mat2_zero_bias
-      out_multipler_int32, // out_multiplier
-      out_shift_int32, // out_shift
-      out_zero_point); // out_zero_bias
+  int32_t ret;
+  if ((reinterpret_cast<uintptr_t>(weight_data) & 0xF) == 0 &&
+      (reinterpret_cast<uintptr_t>(in_data) & 0xF) == 0) {
+    ret = xa_nn_matmul_v2_asym8sxasym8s_asym8s(
+        out_data, // p_out
+        weight_data, // p_mat1,
+        in_data, // p_mat2,
+        bias_data, // p_bias
+        out_dim, // rows of p_mat1
+        in_dim, // cols of p_mat1
+        in_dim, // row_stride of p_mat1
+        leading_dims, // vec_count, i.e., rows of p_mat2
+        in_dim, // vec_offset of p_mat2.
+        out_dim, // out_offset, i.e., offset of next output element written
+        1, // out_stride, i.e., stride to go to next output row
+        -weight_zero_point, // mat1_zero_bias
+        -in_zero_point, // mat2_zero_bias
+        out_multipler_int32, // out_multiplier
+        out_shift_int32, // out_shift
+        out_zero_point, // out_zero_bias
+        -128, // out_activation_min
+        127, // out_activation_max
+        NULL); // p_dma_cfg
+  } else {
+    // v2 requires 16B-aligned inputs; the v1 kernel handles unaligned
+    // pointers via its unaligned paths (and clamps at -128/127 like v2).
+    ret = xa_nn_matmul_asym8sxasym8s_asym8s(
+        out_data, // p_out
+        weight_data, // p_mat1,
+        in_data, // p_mat2,
+        bias_data, // p_bias
+        out_dim, // rows of p_mat1
+        in_dim, // cols of p_mat1
+        in_dim, // row_stride of p_mat1
+        leading_dims, // vec_count, i.e., rows of p_mat2
+        in_dim, // vec_offset of p_mat2.
+        out_dim, // out_offset, i.e., offset of next output element written
+        1, // out_stride, i.e., stride to go to next output row
+        -weight_zero_point, // mat1_zero_bias
+        -in_zero_point, // mat2_zero_bias
+        out_multipler_int32, // out_multiplier
+        out_shift_int32, // out_shift
+        out_zero_point); // out_zero_bias
+  }
   ET_DCHECK_MSG(ret == 0, "HiFi quantized::linear_per_tensor failed");
 }
 

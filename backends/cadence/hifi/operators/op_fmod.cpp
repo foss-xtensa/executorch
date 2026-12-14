@@ -123,6 +123,10 @@ Tensor& fmod_Tensor_out(
   if ((broadcast == true) && (max_dim > kNnlibMaxDim))
     optimized = false;
 
+#if CORE_HIFIIQ
+  optimized = false;
+#endif
+
   if (optimized) {
     FLOAT32* __restrict__ p_out =
         (FLOAT32* __restrict__)out.mutable_data_ptr<float>();

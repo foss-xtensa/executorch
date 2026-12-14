@@ -19,7 +19,6 @@
  * ET_BUNDLE_IO_ENABLED and verified against the embedded reference outputs.
  */
 
-#include <sys/times.h>
 #include <xtensa/sim.h>
 
 #include <cinttypes>
@@ -43,8 +42,8 @@
 #include <executorch/extension/data_loader/buffer_data_loader.h>
 #endif
 
-static uint8_t method_allocator_pool[4 * 1024U * 1024U]; // 4 MB
-static uint8_t temp_allocator_pool[4 * 1024U * 1024U]; // 4 MB
+static uint8_t method_allocator_pool[2 * 1024U * 1024U]; // 2 MB
+static uint8_t temp_allocator_pool[10 * 1024U * 1024U]; // 10 MB
 
 using executorch::aten::ScalarType;
 using executorch::extension::FileDataLoader;

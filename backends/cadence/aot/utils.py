@@ -329,7 +329,8 @@ class MemoryConfig:
 
     def __post_init__(self) -> None:
         if self.memory_alignments is None:
-            self.memory_alignments = [1] * len(self.memory_sizes)
+            # 32-byte alignment: nnlib IQ kernels do aligned 32B vector loads
+            self.memory_alignments = [32] * len(self.memory_sizes)
 
     # get num memories indexed from 1..N, compatible with EXIR's spec.mem_id
     def get_num_memories(self) -> int:

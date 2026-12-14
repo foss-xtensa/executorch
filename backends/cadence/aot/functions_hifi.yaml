@@ -12,6 +12,11 @@
 
 
 # aten ops
+- op: squeeze_copy.dim_out
+  kernels:
+    - arg_meta: null
+      kernel_name: torch::executor::squeeze_copy_dim_out
+
 - op: copy.out
   kernels:
     - arg_meta: null

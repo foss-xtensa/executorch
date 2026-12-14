@@ -59,6 +59,7 @@ set(_aten_ops__srcs
     "${EXECUTORCH_ROOT}/backends/cadence/hifi/operators/op_transpose_copy.cpp"
     "${EXECUTORCH_ROOT}/backends/cadence/hifi/operators/op_view_copy.cpp"
     "${EXECUTORCH_ROOT}/backends/cadence/hifi/operators/op_where.cpp"
+    "${EXECUTORCH_ROOT}/kernels/portable/cpu/op_squeeze_copy.cpp"
     "${EXECUTORCH_ROOT}/kernels/portable/cpu/op_copy.cpp"
     "${EXECUTORCH_ROOT}/kernels/portable/cpu/op_empty.cpp"
     "${EXECUTORCH_ROOT}/kernels/portable/cpu/op_upsample_nearest2d.cpp"

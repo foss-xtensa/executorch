@@ -83,11 +83,20 @@ elseif(
   EXECUTORCH_HIFI_CORE STREQUAL "hifi1"
   OR EXECUTORCH_HIFI_CORE STREQUAL "hifi4"
   OR EXECUTORCH_HIFI_CORE STREQUAL "hifi5"
+  OR EXECUTORCH_HIFI_CORE STREQUAL "hifiiq"
 )
   if(EXECUTORCH_HIFI_CORE STREQUAL "hifi5")
-    add_compile_definitions(CORE_HIFI5=1)
+    set(CORE_HIFI5 ON)
+    set(CORE_HIFIIQ OFF)
+    add_compile_definitions(CORE_HIFI5=1 CORE_HIFIIQ=0)
+  elseif(EXECUTORCH_HIFI_CORE STREQUAL "hifiiq")
+    set(CORE_HIFI5 OFF)
+    set(CORE_HIFIIQ ON)
+    add_compile_definitions(CORE_HIFI5=0 CORE_HIFIIQ=1)
   else()
-    add_compile_definitions(CORE_HIFI5=0)
+    set(CORE_HIFI5 OFF)
+    set(CORE_HIFIIQ OFF)
+    add_compile_definitions(CORE_HIFI5=0 CORE_HIFIIQ=0)
   endif()
   set(TARGET_DIR hifi)
   add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_DIR}/third-party/nnlib)

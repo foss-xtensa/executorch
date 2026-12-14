@@ -53,6 +53,7 @@ Tensor& log2_out(KernelRuntimeContext& ctx, const Tensor& in, Tensor& out) {
     return ::torch::executor::native::log2_out(ctx, in, out);
   }
   constexpr float kInvLn2 = 1.44269504088896340736f;
+#if !CORE_HIFIIQ
   xtfloatx2* p = reinterpret_cast<xtfloatx2*>(y);
   const xtfloatx2* q = p;
   ae_valign load_align = XT_LASX2PP(q);
@@ -68,6 +69,11 @@ Tensor& log2_out(KernelRuntimeContext& ctx, const Tensor& in, Tensor& out) {
   if (i < count) {
     y[i] *= kInvLn2;
   }
+#else
+  for (int i = 0; i < count; ++i) {
+    y[i] *= kInvLn2;
+  }
+#endif
   return out;
 }
 

@@ -35,6 +35,11 @@ using ::executorch::runtime::KernelRuntimeContext;
 using ::executorch::runtime::resize_tensor;
 
 Tensor& relu_out(KernelRuntimeContext& ctx, const Tensor& in, Tensor& out) {
+#if CORE_HIFIIQ
+  // xa_nn_vec_relu_std_f32_f32 is a stub in nnlib-hifi_iq; fall back to
+  // portable.
+  return ::torch::executor::native::relu_out(ctx, in, out);
+#else
   if (in.scalar_type() != ScalarType::Float ||
       out.scalar_type() != ScalarType::Float ||
       resize_tensor(out, in.sizes()) != Error::Ok) {
@@ -67,6 +72,7 @@ Tensor& relu_out(KernelRuntimeContext& ctx, const Tensor& in, Tensor& out) {
     y[i] = y[i] > 0.0f ? y[i] : 0.0f;
   }
   return out;
+#endif
 }
 
 } // namespace native

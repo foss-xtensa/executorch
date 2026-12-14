@@ -506,6 +506,9 @@ def _lower_ep_to_cadence_gen_etrecord(
     exec_prog: ExecutorchProgramManager = cadence_prog_manager.to_executorch(
         ExecutorchBackendConfig(
             memory_planning_pass=memory_planning_pass,
+            # IQ nnlib kernels do aligned 32B vector loads; keep flatbuffer
+            # constants (weights) 32B-aligned too.
+            constant_tensor_alignment=32,
             emit_stacktrace=False,
             to_out_var_pass=ToOutVarPass(),
             extract_delegate_segments=False,

@@ -174,6 +174,10 @@ void im2row_out(
       input.scalar_type() == ScalarType::Byte)
     optimized = true;
 
+#if CORE_HIFIIQ
+  optimized = false;
+#endif
+
   if (optimized) {
     const int8_t* __restrict__ in_data =
         (WORD8* __restrict__)input.const_data_ptr<int8_t>();
@@ -200,8 +204,9 @@ void im2row_out(
           dilation_h,
           dilation_w,
           &out_data[n * out_plane],
-          channel_last ? 1 : 0);
+          channel_last);
     }
+    return;
   } else {
 #define typed_im2row(dtype, ctype)                                     \
   case ScalarType::dtype: {                                            \
@@ -297,6 +302,10 @@ void im2row_per_tensor_out(
       input.scalar_type() == ScalarType::Byte)
     optimized = true;
 
+#if CORE_HIFIIQ
+  optimized = false;
+#endif
+
   if (optimized) {
     const int8_t* __restrict__ in_data =
         (WORD8* __restrict__)input.const_data_ptr<int8_t>();
@@ -322,8 +331,9 @@ void im2row_per_tensor_out(
           dilation_h,
           dilation_w,
           &out_data[n * out_plane],
-          channel_last ? 1 : 0);
+          channel_last);
     }
+    return;
   } else {
 #define typed_im2row_per_tensor(dtype, ctype)                          \
   case ScalarType::dtype: {                                            \

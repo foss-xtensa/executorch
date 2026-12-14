@@ -60,23 +60,50 @@ void quantized_matmul_asym8sxasym8s_asym8s_out(
     const int8_t* y = Y_data + i * in_dim * out_dim;
     int8_t* z = out_data + i * leading_dim * out_dim;
     if (transposed) {
-      WORD32 ret_val = xa_nn_matmul_asym8sxasym8s_asym8s(
-          z, // p_out
-          y, // p_mat1,
-          x, // p_mat2,
-          bias_data, // p_bias
-          out_dim, // rows of p_mat1
-          in_dim, // cols of p_mat1
-          in_dim, // row_stride of p_mat1
-          leading_dim, // vec_count, i.e., rows of p_mat2
-          in_dim, // vec_offset of p_mat2.
-          out_dim, // out_offset, i.e., offset of next output element written
-          1, // out_stride, i.e., stride to go to next output row
-          -(static_cast<int32_t>(Y_zero_point)), // mat1_zero_bias
-          -(static_cast<int32_t>(X_zero_point)), // mat2_zero_bias
-          static_cast<int32_t>(out_multiplier), // out_multiplier
-          static_cast<int32_t>(out_shift), // out_shift
-          static_cast<int32_t>(out_zero_point)); // out_zero_bias
+      WORD32 ret_val;
+      if ((reinterpret_cast<uintptr_t>(y) & 0xF) == 0 &&
+          (reinterpret_cast<uintptr_t>(x) & 0xF) == 0) {
+        ret_val = xa_nn_matmul_v2_asym8sxasym8s_asym8s(
+            z, // p_out
+            y, // p_mat1,
+            x, // p_mat2,
+            bias_data, // p_bias
+            out_dim, // rows of p_mat1
+            in_dim, // cols of p_mat1
+            in_dim, // row_stride of p_mat1
+            leading_dim, // vec_count, i.e., rows of p_mat2
+            in_dim, // vec_offset of p_mat2.
+            out_dim, // out_offset, i.e., offset of next output element written
+            1, // out_stride, i.e., stride to go to next output row
+            -(static_cast<int32_t>(Y_zero_point)), // mat1_zero_bias
+            -(static_cast<int32_t>(X_zero_point)), // mat2_zero_bias
+            static_cast<int32_t>(out_multiplier), // out_multiplier
+            static_cast<int32_t>(out_shift), // out_shift
+            static_cast<int32_t>(out_zero_point), // out_zero_bias
+            -128, // out_activation_min
+            127, // out_activation_max
+            NULL); // p_dma_cfg
+      } else {
+        // v2 requires 16B-aligned inputs; the v1 kernel handles unaligned
+        // pointers via its unaligned paths (and clamps at -128/127 like v2).
+        ret_val = xa_nn_matmul_asym8sxasym8s_asym8s(
+            z, // p_out
+            y, // p_mat1,
+            x, // p_mat2,
+            bias_data, // p_bias
+            out_dim, // rows of p_mat1
+            in_dim, // cols of p_mat1
+            in_dim, // row_stride of p_mat1
+            leading_dim, // vec_count, i.e., rows of p_mat2
+            in_dim, // vec_offset of p_mat2.
+            out_dim, // out_offset, i.e., offset of next output element written
+            1, // out_stride, i.e., stride to go to next output row
+            -(static_cast<int32_t>(Y_zero_point)), // mat1_zero_bias
+            -(static_cast<int32_t>(X_zero_point)), // mat2_zero_bias
+            static_cast<int32_t>(out_multiplier), // out_multiplier
+            static_cast<int32_t>(out_shift), // out_shift
+            static_cast<int32_t>(out_zero_point)); // out_zero_bias
+      }
 
       ET_CHECK_MSG(ret_val == 0, "An internal error occurred");
     } else {
@@ -104,23 +131,48 @@ void quantized_matmul_asym8sxasym8s_asym8s_out(
 
       ET_CHECK_MSG(ret_val == 0, "An internal error occurred");
 
-      ret_val = xa_nn_matmul_asym8sxasym8s_asym8s(
-          z, // p_out
-          y_data_temp, // p_mat1,
-          x, // p_mat2,
-          bias_data, // p_bias
-          out_dim, // rows of p_mat1
-          in_dim, // cols of p_mat1
-          in_dim, // row_stride of p_mat1
-          leading_dim, // vec_count, i.e., rows of p_mat2
-          in_dim, // vec_offset of p_mat2.
-          out_dim, // out_offset, i.e., offset of next output element written
-          1, // out_stride, i.e., stride to go to next output row
-          -(static_cast<int32_t>(Y_zero_point)), // mat1_zero_bias
-          -(static_cast<int32_t>(X_zero_point)), // mat2_zero_bias
-          static_cast<int32_t>(out_multiplier), // out_multiplier
-          static_cast<int32_t>(out_shift), // out_shift
-          static_cast<int32_t>(out_zero_point)); // out_zero_bias
+      ret_val = (reinterpret_cast<uintptr_t>(y_data_temp) & 0xF) == 0 &&
+              (reinterpret_cast<uintptr_t>(x) & 0xF) == 0
+          ? xa_nn_matmul_v2_asym8sxasym8s_asym8s(
+              z, // p_out
+              y_data_temp, // p_mat1,
+              x, // p_mat2,
+              bias_data, // p_bias
+              out_dim, // rows of p_mat1
+              in_dim, // cols of p_mat1
+              in_dim, // row_stride of p_mat1
+              leading_dim, // vec_count, i.e., rows of p_mat2
+              in_dim, // vec_offset of p_mat2.
+              out_dim, // out_offset, i.e., offset of next output element written
+              1, // out_stride, i.e., stride to go to next output row
+              -(static_cast<int32_t>(Y_zero_point)), // mat1_zero_bias
+              -(static_cast<int32_t>(X_zero_point)), // mat2_zero_bias
+              static_cast<int32_t>(out_multiplier), // out_multiplier
+              static_cast<int32_t>(out_shift), // out_shift
+              static_cast<int32_t>(out_zero_point), // out_zero_bias
+              -128, // out_activation_min
+              127, // out_activation_max
+              NULL) // p_dma_cfg
+          : // v2 requires 16B-aligned inputs; the v1 kernel handles unaligned
+            // pointers via its unaligned paths (and clamps at -128/127 like
+            // v2).
+          xa_nn_matmul_asym8sxasym8s_asym8s(
+              z, // p_out
+              y_data_temp, // p_mat1,
+              x, // p_mat2,
+              bias_data, // p_bias
+              out_dim, // rows of p_mat1
+              in_dim, // cols of p_mat1
+              in_dim, // row_stride of p_mat1
+              leading_dim, // vec_count, i.e., rows of p_mat2
+              in_dim, // vec_offset of p_mat2.
+              out_dim, // out_offset, i.e., offset of next output element written
+              1, // out_stride, i.e., stride to go to next output row
+              -(static_cast<int32_t>(Y_zero_point)), // mat1_zero_bias
+              -(static_cast<int32_t>(X_zero_point)), // mat2_zero_bias
+              static_cast<int32_t>(out_multiplier), // out_multiplier
+              static_cast<int32_t>(out_shift), // out_shift
+              static_cast<int32_t>(out_zero_point)); // out_zero_bias
 
       ET_CHECK_MSG(ret_val == 0, "An internal error occurred");
     }
