@@ -31,6 +31,8 @@
 
 ## 1. Introduction
 
+**Release baseline:** This version of the Cadence HiFi backend is based on the official ExecuTorch v1.6 release.
+
 This README helps you build the Cadence HiFi backend with one stage at a time. It explains each command, the ExecuTorch installation options, and Cadence-specific CMake flags. Use these stages to customize the build flow, troubleshoot issues, or integrate the build.
 
 ## 2. Prerequisites
