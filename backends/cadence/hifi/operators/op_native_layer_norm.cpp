@@ -161,8 +161,13 @@ std::tuple<Tensor&, Tensor&, Tensor&> native_layer_norm_out(
   size_t leading = getLeadingDims(input, dim);
   size_t normalized = getTrailingDims(input, dim) * dim_size;
 
-  if (input.scalar_type() == ScalarType::Float && leading > 0 &&
-      normalized > 0) {
+#if CORE_HIFIIQ
+  const bool use_nnlib = false;
+#else
+  const bool use_nnlib =
+      input.scalar_type() == ScalarType::Float && leading > 0 && normalized > 0;
+#endif
+  if (use_nnlib) {
     const float* input_data = input.const_data_ptr<float>();
     const float* weight_data =
         weight.has_value() ? weight.value().const_data_ptr<float>() : nullptr;

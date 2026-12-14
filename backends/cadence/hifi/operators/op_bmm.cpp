@@ -6,6 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <cmath>
+
 #include <executorch/backends/cadence/hifi/kernels/kernels.h>
 #include <executorch/kernels/portable/cpu/util/matmul_ops_util.h>
 #include <executorch/kernels/portable/cpu/vec_ops.h>
@@ -124,7 +126,7 @@ Tensor& bmm_out(
 
       const FLOAT32* __restrict__ p_vec = (const FLOAT32* __restrict__)p_o;
 
-      xa_nn_matmul_f32xf32_f32(
+      xa_nn_matmul_v2_f32xf32_f32(
           p_out,
           p_mat1,
           p_vec,
@@ -135,7 +137,10 @@ Tensor& bmm_out(
           vec_count,
           vec_offset,
           out_offset,
-          out_stride);
+          out_stride,
+          -INFINITY,
+          INFINITY,
+          NULL);
     }
 
     return out;

@@ -6,6 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <cmath>
+
 #include <executorch/backends/cadence/hifi/kernels/kernels.h>
 #include <executorch/kernels/portable/cpu/util/matmul_ops_util.h>
 #include <executorch/runtime/kernel/kernel_includes.h>
@@ -123,7 +125,7 @@ Tensor& linear_out(
     }
 
     if (bias_data != nullptr &&
-        xa_nn_matmul_f32xf32_f32(
+        xa_nn_matmul_v2_f32xf32_f32(
             out.mutable_data_ptr<float>(),
             in.const_data_ptr<float>(),
             weight.const_data_ptr<float>(),
@@ -134,7 +136,10 @@ Tensor& linear_out(
             output_features,
             input_features,
             1,
-            output_features) == 0) {
+            output_features,
+            -INFINITY,
+            INFINITY,
+            NULL) == 0) {
       return out;
     }
   }
