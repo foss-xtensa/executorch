@@ -11,6 +11,8 @@
 
 #if CORE_HIFI5
 #include <xa_nnlib_common_macros_hifi5.h>
+#elif CORE_HIFIIQ
+#include <xa_nnlib_common_macros_hifi_iq.h>
 #else
 #include <xa_nnlib_common_macros.h>
 #endif
@@ -26,7 +28,7 @@ memcpy(void* dst, const void* src, size_t num_bytes) {
 
 void* allocate_temp_memory(KernelRuntimeContext& ctx, size_t size) {
   constexpr size_t kAlignment =
-      16; // 16-byte alignment for vectorized operations
+      32; // 32-byte alignment: nnlib IQ kernels do aligned 32B vector loads
   Result<void*> temp_mem_res = ctx.allocate_temp(size, kAlignment);
   if (temp_mem_res.ok()) {
     void* ptr = temp_mem_res.get();
@@ -58,6 +60,7 @@ void quantize(
     float scale,
     int32_t zero_point,
     size_t size) {
+#if !CORE_HIFIIQ
   xtfloatx2 scale_vec = (xtfloatx2)scale;
   xtfloatx2 zero_vec = XT_FLOAT_SX2(zero_point, 0);
 
@@ -84,6 +87,11 @@ void quantize(
   if (i < size) {
     y[i] = quantize<T>(x[i], scale, zero_point);
   }
+#else
+  for (size_t i = 0; i < size; ++i) {
+    y[i] = quantize<T>(x[i], scale, zero_point);
+  }
+#endif
 }
 
 // Dequantize an int8_t/uint8_t value to a fp32 value
@@ -101,6 +109,7 @@ void dequantize(
     float scale,
     int32_t zero_point,
     size_t size) {
+#if !CORE_HIFIIQ
   xtfloatx2 scale_vec = (xtfloatx2)scale;
   xtfloatx2 zero_vec = XT_FLOAT_SX2(zero_point, 0);
 
@@ -121,6 +130,11 @@ void dequantize(
   if (i < size) {
     y[i] = dequantize<T>(x[i], scale, zero_point);
   }
+#else
+  for (size_t i = 0; i < size; ++i) {
+    y[i] = dequantize<T>(x[i], scale, zero_point);
+  }
+#endif
 }
 
 // explicit template instantiation

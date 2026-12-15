@@ -23,26 +23,17 @@
 #include <executorch/backends/cadence/common/xt_macros.h>
 
 using executorch::aten::RuntimeContext;
-using executorch::aten::Scalar;
 using executorch::aten::ScalarType;
 using executorch::aten::Tensor;
 using executorch::runtime::canCast;
-using executorch::runtime::isFloatingType;
-using executorch::runtime::isIntegralType;
 using executorch::runtime::promoteTypes;
 using executorch::runtime::tensors_have_same_dim_order;
-using torch::executor::apply_ternary_elementwise_fn;
 using torch::executor::Error;
 using torch::executor::resize_to_broadcast_target_size;
 using torch::executor::native::utils::apply_tritensor_elementwise_fn;
-using torch::executor::native::utils::apply_unitensor_elementwise_fn;
-using torch::executor::native::utils::extract_scalar;
 using torch::executor::native::utils::get_compute_type;
-using torch::executor::native::utils::get_scalar_dtype;
 using torch::executor::native::utils::max_override;
 using torch::executor::native::utils::min_override;
-using torch::executor::native::utils::promote_type_with_scalar;
-using torch::executor::native::utils::scalar_to;
 using torch::executor::native::utils::SupportedTensorDtypes;
 
 namespace impl {
@@ -124,6 +115,11 @@ Tensor& clamp_Tensor_out(
     optimized = false;
   if ((broadcast == true) && (max_dim > kNnlibMaxDim))
     optimized = false;
+
+#if CORE_HIFIIQ
+  if (broadcast && has_min && has_max)
+    optimized = false;
+#endif
 
   if (optimized) {
     if (!has_min) {
@@ -263,6 +259,7 @@ Tensor& clamp_Tensor_out(
             inp_shape[i] = out_shape[i];
           }
 
+#if !CORE_HIFIIQ
           WORD32 ret_val = xa_nn_elm_clamp_broadcast_4D_f32Xf32xf32_f32(
               out_data,
               out_shape,
@@ -274,8 +271,12 @@ Tensor& clamp_Tensor_out(
               max_shape);
 
           ET_KERNEL_CHECK(ctx, ret_val == 0, Internal, out);
+#else
+          (void)p_brd_cond;
+#endif
 
         } else {
+#if !CORE_HIFIIQ
           WORD32 ret_val = xa_nn_elm_clamp_broadcast_4D_f32Xf32xf32_f32(
               out_data,
               out_shape,
@@ -287,6 +288,7 @@ Tensor& clamp_Tensor_out(
               max_shape);
 
           ET_KERNEL_CHECK(ctx, ret_val == 0, Internal, out);
+#endif
         }
       } else {
         WORD32 ret_val = xa_nn_elm_clamp_f32xf32xf32_f32(

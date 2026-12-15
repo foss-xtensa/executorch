@@ -19,7 +19,6 @@
 #include <cmath>
 
 using executorch::aten::RuntimeContext;
-using executorch::aten::Scalar;
 using executorch::aten::ScalarType;
 using executorch::aten::Tensor;
 using torch::executor::Error;
@@ -247,6 +246,10 @@ Tensor& div_out_mode(
 
   if ((broadcast == 1) && (max_dim > kNnlibMaxDim))
     optimized = 0;
+
+#if CORE_HIFIIQ
+  optimized = 0;
+#endif
   int mode_val = -1;
   if (mode.has_value() && mode.value() == "trunc")
     mode_val = 0;

@@ -79,17 +79,25 @@ if(EXECUTORCH_NNLIB_OPT)
   set(TARGET_DIR hifi)
   add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_DIR}/third-party/nnlib)
   add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_DIR}/kernels)
-elseif(EXECUTORCH_HIFI_CORE STREQUAL "hifi1" OR EXECUTORCH_HIFI_CORE STREQUAL
-                                                "hifi4"
+elseif(
+  EXECUTORCH_HIFI_CORE STREQUAL "hifi1"
+  OR EXECUTORCH_HIFI_CORE STREQUAL "hifi4"
+  OR EXECUTORCH_HIFI_CORE STREQUAL "hifi5"
+  OR EXECUTORCH_HIFI_CORE STREQUAL "hifiiq"
 )
-  add_compile_definitions(CORE_HIFI5=0)
-  list(APPEND EXECUTORCH_EXTRA_BUCK_FLAGS "--config" "cadence.hifi_core=hifi4")
-  set(TARGET_DIR hifi)
-  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_DIR}/third-party/nnlib)
-  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_DIR}/kernels)
-elseif(EXECUTORCH_HIFI_CORE STREQUAL "hifi5")
-  add_compile_definitions(CORE_HIFI5=1)
-  list(APPEND EXECUTORCH_EXTRA_BUCK_FLAGS "--config" "cadence.hifi_core=hifi5")
+  if(EXECUTORCH_HIFI_CORE STREQUAL "hifi5")
+    set(CORE_HIFI5 ON)
+    set(CORE_HIFIIQ OFF)
+    add_compile_definitions(CORE_HIFI5=1 CORE_HIFIIQ=0)
+  elseif(EXECUTORCH_HIFI_CORE STREQUAL "hifiiq")
+    set(CORE_HIFI5 OFF)
+    set(CORE_HIFIIQ ON)
+    add_compile_definitions(CORE_HIFI5=0 CORE_HIFIIQ=1)
+  else()
+    set(CORE_HIFI5 OFF)
+    set(CORE_HIFIIQ OFF)
+    add_compile_definitions(CORE_HIFI5=0 CORE_HIFIIQ=0)
+  endif()
   set(TARGET_DIR hifi)
   add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_DIR}/third-party/nnlib)
   add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_DIR}/kernels)

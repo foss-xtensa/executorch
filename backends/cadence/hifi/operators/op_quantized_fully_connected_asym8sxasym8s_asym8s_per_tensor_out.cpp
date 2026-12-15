@@ -42,18 +42,40 @@ void quantized_fully_connected_asym8sxasym8s_asym8s_per_tensor_out(
   const int32_t* __restrict__ bias_data = bias.const_data_ptr<int32_t>();
   int8_t* __restrict__ out_data = out.mutable_data_ptr<int8_t>();
 
-  int32_t ret = xa_nn_fully_connected_asym8sxasym8s_asym8s(
-      out_data,
-      weight_data,
-      in_data,
-      bias_data,
-      in_dim, // weight_depth, number of columns in weight
-      out_dim, // out_depth, number of rows in weight
-      -in_zero_point,
-      -static_cast<int32_t>(weight_zero_point),
-      static_cast<int32_t>(out_multiplier),
-      static_cast<int32_t>(out_shift),
-      out_zero_point);
+  int32_t ret;
+  if ((reinterpret_cast<uintptr_t>(weight_data) & 0xF) == 0 &&
+      (reinterpret_cast<uintptr_t>(in_data) & 0xF) == 0) {
+    ret = xa_nn_fully_connected_v2_asym8sxasym8s_asym8s(
+        out_data,
+        weight_data,
+        in_data,
+        bias_data,
+        in_dim, // weight_depth, number of columns in weight
+        out_dim, // out_depth, number of rows in weight
+        -in_zero_point,
+        -static_cast<int32_t>(weight_zero_point),
+        static_cast<int32_t>(out_multiplier),
+        static_cast<int32_t>(out_shift),
+        out_zero_point,
+        -128, // out_activation_min
+        127, // out_activation_max
+        NULL); // p_dma_cfg
+  } else {
+    // v2 requires 16B-aligned inputs; the v1 kernel has no data alignment
+    // checks (and clamps at -128/127 like v2).
+    ret = xa_nn_fully_connected_asym8sxasym8s_asym8s(
+        out_data,
+        weight_data,
+        in_data,
+        bias_data,
+        in_dim, // weight_depth, number of columns in weight
+        out_dim, // out_depth, number of rows in weight
+        -in_zero_point,
+        -static_cast<int32_t>(weight_zero_point),
+        static_cast<int32_t>(out_multiplier),
+        static_cast<int32_t>(out_shift),
+        out_zero_point);
+  }
   ET_DCHECK_MSG(ret == 0, "HiFi quantized::fully_connected failed");
 }
 

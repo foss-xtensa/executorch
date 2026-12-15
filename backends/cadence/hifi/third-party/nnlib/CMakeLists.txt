@@ -1,8 +1,10 @@
 cmake_minimum_required(VERSION 3.10.0)
 project(cadence_nnlib)
 
-if(EXECUTORCH_HIFI_CORE STREQUAL "hifi5")
+if(CORE_HIFI5)
   set(NNLIB_DIR_NAME "nnlib-hifi5")
+elseif(CORE_HIFIIQ)
+  set(NNLIB_DIR_NAME "nnlib-hifi_iq")
 else()
   set(NNLIB_DIR_NAME "nnlib-hifi4")
 endif()

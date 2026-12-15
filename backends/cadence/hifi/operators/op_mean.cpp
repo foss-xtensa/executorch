@@ -86,6 +86,10 @@ Tensor& mean_out(
   if (in.dim() > kNnlibMaxDim)
     optimized = 0;
 
+#if CORE_HIFIIQ
+  optimized = 0;
+#endif
+
   if (optimized) {
     float* __restrict__ p_out = out.mutable_data_ptr<float>();
     const float* __restrict__ p_inp =

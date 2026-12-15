@@ -163,11 +163,16 @@ void xa_opt_quantized_conv2d_nhwc(
     float bias_scale,
     float output_scale,
     int32_t output_zero_point,
-    Tensor& out) {
+    Tensor& out,
+    const int32_t* per_channel_out_multiplier = nullptr,
+    const int32_t* per_channel_out_shift = nullptr,
+    int32_t per_channel_qparam_stride = 0) {
   bool conv1d = input.dim() == 3;
   constexpr int kNnlibMaxDim = 4;
 
-  if (input.scalar_type() == ScalarType::Char) {
+  // NNLib's int8 entry points require symmetric weights. Let the generic
+  // implementation handle non-zero weight zero points.
+  if (input.scalar_type() == ScalarType::Char && weight_zero_point == 0) {
     WORD8* __restrict__ p_out =
         (WORD8* __restrict__)out.mutable_data_ptr<int8_t>();
     WORD8* __restrict__ p_inp =
@@ -213,11 +218,7 @@ void xa_opt_quantized_conv2d_nhwc(
     WORD32 dilation_width = dilation[1];
     WORD32 dilation_height = dilation[0];
 
-    // WORD32* kernel_bias_ptr =
-    //   (WORD32*)weight_zero_point.const_data_ptr<int32_t>();
-
     WORD32 input_zero_bias = -in_zero_point;
-    WORD32 kernel_zero_bias = -weight_zero_point;
 
     WORD32 out_multiplier32[out_channels];
     WORD32 out_shift32[out_channels];
@@ -225,8 +226,15 @@ void xa_opt_quantized_conv2d_nhwc(
     float out_scale = 1. / output_scale;
 
     for (int i = 0; i < out_channels; i++) {
-      out_multiplier32[i] = bias_scale * out_scale * 2147483648;
-      out_shift32[i] = 0;
+      if (per_channel_out_multiplier != nullptr &&
+          per_channel_out_shift != nullptr) {
+        const int multiplier_index = i * per_channel_qparam_stride;
+        out_multiplier32[i] = per_channel_out_multiplier[multiplier_index];
+        out_shift32[i] = per_channel_out_shift[multiplier_index];
+      } else {
+        out_multiplier32[i] = bias_scale * out_scale * 2147483648;
+        out_shift32[i] = 0;
+      }
     }
 
     WORD32 out_zero_bias = output_zero_point;
@@ -271,7 +279,7 @@ void xa_opt_quantized_conv2d_nhwc(
             p_inp + _n * input_channels * input_height * input_width;
         WORD8* out_batch = p_out + _n * out_channels * out_height * out_width;
 
-        xa_nn_conv2d_per_chan_sym8sxasym8s(
+        xa_nn_conv2d_v2_per_chan_sym8sxasym8s(
             out_batch,
             in_batch,
             p_kernel,
@@ -296,7 +304,10 @@ void xa_opt_quantized_conv2d_nhwc(
             out_shift32,
             out_zero_bias,
             out_data_format,
-            p_scratch);
+            p_scratch,
+            -128, // out_activation_min
+            127, // out_activation_max
+            NULL); // p_dma_cfg
       }
       return;
     }
@@ -331,7 +342,7 @@ void xa_opt_quantized_conv2d_nhwc(
             p_inp + _n * input_channels * input_height * input_width;
         WORD8* out_batch = p_out + _n * out_channels * out_height * out_width;
 
-        xa_nn_conv2d_depthwise_per_chan_sym8sxasym8s(
+        xa_nn_conv2d_depthwise_v2_per_chan_sym8sxasym8s(
             out_batch,
             p_kernel,
             in_batch,
@@ -354,7 +365,10 @@ void xa_opt_quantized_conv2d_nhwc(
             out_zero_bias,
             0, // NHWC
             0, // NHWC
-            p_scratch);
+            p_scratch,
+            -128, // out_activation_min
+            127, // out_activation_max
+            NULL); // p_dma_cfg
       }
 
       return;
@@ -477,7 +491,7 @@ void quantized_conv2d_nhwc_out(
     IntArrayRef dilation,
     int64_t groups,
     int64_t in_zero_point,
-    const Tensor& weight_zero_point,
+    const std::optional<Tensor>& weight_zero_point,
     const Tensor& bias_scale,
     double output_scale,
     int64_t output_zero_point,
@@ -507,21 +521,24 @@ void quantized_conv2d_nhwc_out(
         out);
     return;
   }
-  const float bias_scale_float = bias_scale.const_data_ptr<float>()[0];
-  const int32_t weight_zero_point_int =
-      weight_zero_point.const_data_ptr<int32_t>()[0];
+  bool symmetric_weights = true;
+  if (weight_zero_point.has_value()) {
+    const int32_t* weight_zero_points =
+        weight_zero_point->const_data_ptr<int32_t>();
+    for (int64_t i = 0; i < weight_zero_point->numel(); ++i) {
+      symmetric_weights = symmetric_weights && weight_zero_points[i] == 0;
+    }
+  }
+  const bool depthwise =
+      input.size(input.dim() - 1) == groups && weight.dim() < input.dim();
+  const bool supported_groups = groups == 1 || depthwise;
+  const bool use_nnlib = input.scalar_type() == ScalarType::Char &&
+      weight.scalar_type() == ScalarType::Char &&
+      out.scalar_type() == ScalarType::Char && symmetric_weights &&
+      supported_groups && dilation[0] == 1 && dilation[1] == 1;
 
-  bool optimized = 0;
-
-  if ((input.scalar_type() == ScalarType::Char) ||
-      (input.scalar_type() == ScalarType::Byte))
-    optimized = 1;
-
-  if ((dilation[0] != 1) || (dilation[1] != 1))
-    optimized = 0;
-
-  if (optimized) {
-    xa_opt_quantized_conv2d_nhwc(
+  if (!use_nnlib) {
+    ::impl::generic::native::quantized_conv2d_nhwc_out(
         ctx,
         input,
         weight,
@@ -531,27 +548,35 @@ void quantized_conv2d_nhwc_out(
         dilation,
         groups,
         in_zero_point,
-        weight_zero_point_int,
-        bias_scale_float,
+        weight_zero_point,
+        bias_scale,
         output_scale,
         output_zero_point,
+        out_multiplier,
+        out_shift,
         out);
-  } else {
-    quantized_conv2d_nhwc(
-        input,
-        weight,
-        bias,
-        stride,
-        padding,
-        dilation,
-        groups,
-        in_zero_point,
-        weight_zero_point_int,
-        bias_scale_float,
-        output_scale,
-        output_zero_point,
-        out);
+    return;
   }
+
+  const int32_t qparam_stride = out_multiplier.numel() > 1 ? 1 : 0;
+  xa_opt_quantized_conv2d_nhwc(
+      ctx,
+      input,
+      weight,
+      bias,
+      stride,
+      padding,
+      dilation,
+      groups,
+      in_zero_point,
+      0,
+      bias_scale.const_data_ptr<float>()[0],
+      output_scale,
+      output_zero_point,
+      out,
+      out_multiplier.const_data_ptr<int32_t>(),
+      out_shift.const_data_ptr<int32_t>(),
+      qparam_stride);
 }
 
 void quantized_conv2d_nhwc_per_tensor_out(

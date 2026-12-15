@@ -19,7 +19,6 @@
  * ET_BUNDLE_IO_ENABLED and verified against the embedded reference outputs.
  */
 
-#include <sys/times.h>
 #include <xtensa/sim.h>
 
 #include <cinttypes>
@@ -43,8 +42,8 @@
 #include <executorch/extension/data_loader/buffer_data_loader.h>
 #endif
 
-static uint8_t method_allocator_pool[4 * 1024U * 1024U]; // 4 MB
-static uint8_t temp_allocator_pool[4 * 1024U * 1024U]; // 4 MB
+static uint8_t method_allocator_pool[2 * 1024U * 1024U]; // 2 MB
+static uint8_t temp_allocator_pool[10 * 1024U * 1024U]; // 10 MB
 
 using executorch::aten::ScalarType;
 using executorch::extension::FileDataLoader;
@@ -611,15 +610,11 @@ int main(int argc, char** argv) {
 
   xt_iss_client_command("all", "disable");
   xt_iss_client_command("all", "enable");
-  struct tms t_start, t_stop;
-  times(&t_start);
+  const unsigned long long cycle_start = xt_iss_cycle_count();
   const Error exec_status = method->execute();
-  times(&t_stop);
+  const unsigned long long cycle_stop = xt_iss_cycle_count();
   xt_iss_client_command("all", "disable");
-  ET_LOG(
-      Info,
-      "Execute cycles = %ld",
-      static_cast<long>(t_stop.tms_utime - t_start.tms_utime));
+  ET_LOG(Info, "Execute cycles = %llu", cycle_stop - cycle_start);
 
   ET_CHECK_MSG(
       exec_status == Error::Ok,

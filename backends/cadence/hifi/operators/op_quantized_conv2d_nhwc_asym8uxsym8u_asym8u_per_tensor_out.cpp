@@ -121,7 +121,7 @@ void xa_opt_quantized_conv2d_nhwc_asym8uxsym8u_asym8u(
     UWORD8* in_batch = p_inp + _n * input_channels * input_height * input_width;
     UWORD8* out_batch = p_out + _n * out_channels * out_height * out_width;
 
-    xa_nn_conv2d_per_chan_sym8sxasym8s(
+    xa_nn_conv2d_v2_per_chan_sym8sxasym8s(
         (WORD8*)out_batch,
         (WORD8*)in_batch,
         (WORD8*)p_kernel,
@@ -146,7 +146,10 @@ void xa_opt_quantized_conv2d_nhwc_asym8uxsym8u_asym8u(
         out_shift32,
         out_zero_bias,
         out_data_format,
-        p_scratch);
+        p_scratch,
+        -128, // out_activation_min
+        127, // out_activation_max
+        NULL); // p_dma_cfg
   }
 }
 

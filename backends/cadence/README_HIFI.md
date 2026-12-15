@@ -31,6 +31,8 @@
 
 ## 1. Introduction
 
+**Release baseline:** This version of the Cadence HiFi backend is based on the official ExecuTorch v1.6 release.
+
 This README helps you build the Cadence HiFi backend with one stage at a time. It explains each command, the ExecuTorch installation options, and Cadence-specific CMake flags. Use these stages to customize the build flow, troubleshoot issues, or integrate the build.
 
 ## 2. Prerequisites
@@ -91,13 +93,13 @@ Export the variables that point to your local Xtensa installation and target cor
 # Path to the Xtensa tools install dir (For example, /opt/Xtensa/XtDevTools/install/tools)
 export XTENSA_TOOLCHAIN=/path/to/XtDevTools/install/tools
 
-# Toolchain version release string (For example, RI-2023.11-linux)
+# Toolchain version release string (For example, RI-2023.11-linux or RJ-2026.6-linux)
 export TOOLCHAIN_VER=your_release_version
 
 # Xtensa configuration registry directory
 export XTENSA_SYSTEM=${XTENSA_TOOLCHAIN}/${TOOLCHAIN_VER}/XtensaTools/config/
 
-# Target core configuration profile (For example,  AE_HiFi5s_LE5_AO_FP_XC)
+# Target core configuration profile (For example, AE_HiFi5s_LE5_AO_FP_XC or HiFi6_AO)
 export XTENSA_CORE=your_hifi_core_name
 
 # Put the toolchain binaries (xt-clang, xt-ld, xt-run, ...) on PATH
@@ -122,10 +124,10 @@ Run the following commands from the `executorch` root directory with your virtua
 
 ### Stage 1 - Select the HiFi Core
 
-Specify the target HiFi version. Valid values are `hifi1`, `hifi4`, or `hifi5`. This value is passed to CMake as `-DEXECUTORCH_HIFI_CORE`. If you leave the value unset or specify an unsupported value, the build uses the portable `generic` kernels that run on any Xtensa core without the HiFi NN libraries.
+Specify the target HiFi version. Valid values are `hifi1`, `hifi4`, `hifi5`, or `hifiiq`. This value is passed to CMake as `-DEXECUTORCH_HIFI_CORE`. If you leave the value unset or specify an unsupported value, the build uses the portable `generic` kernels that run on any Xtensa core without the HiFi NN libraries.
 
 ```bash
-export HIFI_CORE=hifi5   # or hifi1 / hifi4; empty for the generic (portable) kernels
+export HIFI_CORE=hifi5   # or hifi1 / hifi4 / hifiiq; empty for the generic (portable) kernels
 ```
 
 ### Stage 2 - Prepare the Source Tree
@@ -181,9 +183,10 @@ Clone the Cadence HiFi kernel libraries and install the FACTO operator-testing p
 
 This populates:
 
-* `nnlib-hifi4`  -> `hifi/third-party/nnlib/nnlib-hifi4`
-* `nnlib-hifi5`  -> `hifi/third-party/nnlib/nnlib-hifi5`
-* `FACTO`        -> `pip install -e backends/cadence/utils/FACTO`
+* `nnlib-hifi4`   -> `hifi/third-party/nnlib/nnlib-hifi4`
+* `nnlib-hifi5`   -> `hifi/third-party/nnlib/nnlib-hifi5`
+* `nnlib-hifi_iq` -> `hifi/third-party/nnlib/nnlib-hifi_iq`
+* `FACTO`         -> `pip install -e backends/cadence/utils/FACTO`
 
 ### Stage 5 - Configure the Cross-Compile for the Xtensa Target
 
@@ -499,7 +502,7 @@ You can customize this configuration as needed. For example, to build the host P
 
 These flags are specific to the Cadence backend and are defined in [`backends/cadence/CMakeLists.txt`](CMakeLists.txt).
 
-**`EXECUTORCH_HIFI_CORE`** - Selects which HiFi kernel set is compiled. Accepts `hifi1`, `hifi4`, or `hifi5` (set in [Stage 1](#stage-1---select-the-hifi-core)). Related target selectors, mutually exclusive with the HiFi path and not set by the HiFi flow:
+**`EXECUTORCH_HIFI_CORE`** - Selects which HiFi kernel set is compiled. Accepts `hifi1`, `hifi4`, `hifi5`, or `hifiiq` (set in [Stage 1](#stage-1---select-the-hifi-core)). Related target selectors, mutually exclusive with the HiFi path and not set by the HiFi flow:
 
 * `EXECUTORCH_NNLIB_OPT` - Build the `HiFi` target (nnlib + kernels).
 * If not set, the backend falls back to the `generic` kernels.
@@ -561,7 +564,7 @@ A few common troubleshooting examples are mentioned below.
 * **`Nothing found at XTENSA_TOOLCHAIN_PATH`:** `XTENSA_TOOLCHAIN` points at a
   path that does not exist; fix [Section 4](#4-environment-configuration).
 * **Wrong or missing HiFi core:** Ensure `EXECUTORCH_HIFI_CORE` ([Stage 1](#stage-1---select-the-hifi-core)) is
-  one of `hifi1` / `hifi4` / `hifi5` and matches the core named by `XTENSA_CORE`.
+  one of `hifi1` / `hifi4` / `hifi5` / `hifiiq` and matches the core named by `XTENSA_CORE`.
 * **Patch does not apply cleanly:** `cadence_apply_patch.sh` reports a conflict
   in `third-party/gflags`. Reset that submodule
   (`git submodule update --init --recursive --force third-party/gflags`) and re-run.

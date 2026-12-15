@@ -20,9 +20,7 @@
 using executorch::aten::Scalar;
 using executorch::aten::ScalarType;
 using executorch::aten::Tensor;
-using executorch::runtime::can_cast;
 using executorch::runtime::canCast;
-using executorch::runtime::CppTypeToScalarType;
 using executorch::runtime::KernelRuntimeContext;
 using executorch::runtime::promoteTypes;
 using executorch::runtime::tensors_have_same_dim_order;
@@ -92,6 +90,10 @@ Tensor& pow_Tensor_Tensor_out(
 
   if (max_dim > kNnlibMaxDim)
     optimized = false;
+
+#if CORE_HIFIIQ
+  optimized = false;
+#endif
 
   WORD32 num_elm = out.numel();
 
